@@ -1,7 +1,7 @@
 {
   "meeting_uuid": "Q/s7CazTQFSUNeUojtRqYg==",
   "meeting_id": 84020213850,
-  "meeting_topic": "Will Roundtree 11.18 LIVE Masterclass : The Fundable CEO Framework™: Live Masterclass",
+  "meeting_topic": "Will Roundtree 11.18 LIVE Masterclass : The Fundable CEO Framework\u2122: Live Masterclass",
   "recorded_at": "2026-11-18T16:50:40-08:00",
   "date_label": "Wednesday, November 18, 2026",
   "start_at": 560,
@@ -12,5 +12,6 @@
   "updated_at": "2026-11-19T18:49:20+00:00",
   "video_url": "https://files.leadconnectorhq.com/file/6aff46792c68ebcf460f606b/masterclass-replay-2026-11-18.mp4",
   "chat_url": "https://files.leadconnectorhq.com/file/6aff467a2c68ebcf460f608b/masterclass-replay-2026-11-18-chat.txt",
-  "room_chat_url": "https://files.leadconnectorhq.com/file/6aff467a8b5100b36a083d71/masterclass-replay-2026-11-18-room-chat.txt"
+  "room_chat_url": "https://files.leadconnectorhq.com/file/6aff467a8b5100b36a083d71/masterclass-replay-2026-11-18-room-chat.txt",
+  "webhook_url": "https://services.leadconnectorhq.com/hooks/pcY7ioQLTs15S0hJiOdG/webhook-trigger/885bcca9-5ac7-4b82-acdb-78945bf683f0"
 }
