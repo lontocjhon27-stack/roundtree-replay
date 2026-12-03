@@ -26,6 +26,10 @@ on:
         description: 'Process even if already processed'
         type: boolean
         default: false
+      noshow_only:
+        description: 'Re-run for an already processed webinar: no-show tasks + updated report only (attendees are not re-tagged)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -56,6 +60,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           NO_SEND: ${{ inputs.no_send && '1' || '0' }}
           FORCE: ${{ inputs.force && '1' || '0' }}
+          NOSHOW_ONLY: ${{ inputs.noshow_only && '1' || '0' }}
         run: python scripts/post_webinar_leads.py
       - name: Save state
         run: |

@@ -48,6 +48,9 @@ MEETING_UUID = os.environ.get('MEETING_UUID', '').strip()
 DRY = os.environ.get('DRY_RUN') == '1'
 NO_SEND = os.environ.get('NO_SEND') == '1'
 FORCE = os.environ.get('FORCE') == '1'
+# NOSHOW_ONLY=1: second pass for an already processed webinar. Attendees are NOT re-tagged (that would
+# re-enroll them in the nurture); only no-show owner/call tasks run and the report is re-sent as an update.
+NOSHOW_ONLY = os.environ.get('NOSHOW_ONLY') == '1'
 
 HOT, WARM = 75, 30
 MIN_MEETING_MIN = 45                      # ignore short/test instances
@@ -428,7 +431,7 @@ def main():
         return
     for inst in cands:
         uuid = inst['uuid']
-        if uuid in state['processed'] and not FORCE:
+        if uuid in state['processed'] and not (FORCE or NOSHOW_ONLY):
             log('Already processed this webinar. Nothing to do.')
             return
         parts = participants(token, uuid)
@@ -473,6 +476,12 @@ def main():
         return
     counts = {t: sum(1 for p in people if p['temp'] == t) for t in ('hot', 'warm', 'cold')}
     log(f'Webinar {label}: {len(people)} attendees (excl. staff) -> HOT {counts["hot"]} / WARM {counts["warm"]} / COLD {counts["cold"]}')
+    if DRY and NOSHOW_ONLY:
+        reg = registrant_ids(webinar_date)
+        att = {c for c in (find_contact(p, webinar_date) for p in people) if c}
+        log(f'DRY RUN no-show pass: registered {len(reg)}, attended+matched {len(att)}, '
+            f'no-shows before skips {len(reg - att)}. No changes made.')
+        return
     if DRY:
         # Read-only GHL checks: token scopes, stages, custom values, and how many attendees match a contact.
         stages = attended_stages()
@@ -492,13 +501,16 @@ def main():
         if not cid:
             unmatched_people.append(p)
             continue
-        write_contact(cid, p, stages, webinar_date)
+        if not NOSHOW_ONLY:
+            write_contact(cid, p, stages, webinar_date)
         p['cid'] = cid
         matched.append(p)
-    log(f'Tagged {len(matched)} contacts in GHL; {len(unmatched_people)} Zoom attendees had no matching GHL contact.')
+    log(f'{"Matched (not re-tagged)" if NOSHOW_ONLY else "Tagged"} {len(matched)} contacts in GHL; '
+        f'{len(unmatched_people)} Zoom attendees had no matching GHL contact.')
 
     # Let the HOT/WARM/COLD workflows assign setters (they wait 2 min), then read owners.
-    time.sleep(240)
+    if not NOSHOW_ONLY:
+        time.sleep(240)
     groups = {s: [] for s in SETTERS.values()}
     no_owner = 0
     for p in matched:
@@ -521,13 +533,14 @@ def main():
 
     hc = lambda rows: sum(1 for r in rows if r['temp'] == 'hot')
     total = sum(len(v) for v in groups.values())
-    slack = (f"📣 *{label} Webinar Leads Are Out!*\n\n*{total} attended:*  🔥 {sum(hc(v) for v in groups.values())} Hot  ·  "
+    head = f"🔁 *{label} UPDATE: no-show list added*" if NOSHOW_ONLY else f"📣 *{label} Webinar Leads Are Out!*"
+    slack = (head + f"\n\n*{total} attended:*  🔥 {sum(hc(v) for v in groups.values())} Hot  ·  "
              f"🟠 {sum(1 for v in groups.values() for r in v if r['temp']=='warm')} Warm  ·  "
              f"🔵 {sum(1 for v in groups.values() for r in v if r['temp']=='cold')} Cold\n\n"
              f"<@U0C3YQQTP98>  {len(groups['Bryan'])} attended ({hc(groups['Bryan'])} hot) + {len(noshows['Bryan'])} no-shows\n"
              f"<@U0C2J041FT2>  {len(groups['Jeremiah'])} attended ({hc(groups['Jeremiah'])} hot) + {len(noshows['Jeremiah'])} no-shows\n"
              f"<@U0C6JNLEKAL>  {len(groups['Phillip'])} attended ({hc(groups['Phillip'])} hot) + {len(noshows['Phillip'])} no-shows\n\n"
-             "Your full lead report (attendees + no-shows) was sent to your *email*. Your leads are also in *Manual Actions*: 🔥 HOT / 🟠 WARM / 🔵 COLD, plus ⚪ NO-SHOW (offer the replay + invite to the next webinar).\n\n"
+             + ("Your *updated* lead report" if NOSHOW_ONLY else "Your full lead report") + " (attendees + no-shows) was sent to your *email*. Your leads are also in *Manual Actions*: 🔥 HOT / 🟠 WARM / 🔵 COLD, plus ⚪ NO-SHOW (offer the replay + invite to the next webinar).\n\n"
              "*Please call your leads now. HOT first.*\n_Reminder: no calls after 9 PM in the lead's local time. Call those first thing tomorrow._")
     if unmatched_people:
         lab = {'hot': 'HOT', 'warm': 'WARM', 'cold': 'COLD'}
@@ -553,7 +566,8 @@ def main():
         ghl('POST', f'/contacts/{SEND_CONTACT}/tags', {'tags': [SEND_TAG]})
         log('Report send triggered (email + Slack workflows).')
 
-    state['processed'].append(uuid)
+    if uuid not in state['processed']:
+        state['processed'].append(uuid)
     state['last_run'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
     json.dump(state, open(STATE_PATH, 'w'), indent=2)
 
