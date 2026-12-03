@@ -277,6 +277,14 @@ def count_registrants(webinar_date):
     return len(registrant_ids(webinar_date))
 
 
+def same_day(a, b):
+    # Webinar Date is written by several tools: "December 02 2026 17:00:00" (registration Zap),
+    # "December 2 2026 17:00:00" (GHL), "December 2 2026 16:50:47" (join time). Compare the day only.
+    day = lambda v: (lambda m: (m.group(1).lower(), int(m.group(2)), m.group(3)) if m else None)(
+        re.match(r'\s*([A-Za-z]+)\s+(\d{1,2})\s+(\d{4})', v or ''))
+    return day(a) is not None and day(a) == day(b)
+
+
 def registrant_ids(webinar_date):
     """Unique contacts with a Live Webinars opportunity for this webinar date."""
     val = lambda f: str(f.get('fieldValueString') or f.get('fieldValue') or f.get('field_value') or f.get('value') or '')
@@ -285,7 +293,7 @@ def registrant_ids(webinar_date):
         j = ghl('GET', '/opportunities/search', params={'location_id': LOC, 'pipeline_id': PIPE, 'limit': 100, 'page': page})
         opps = j.get('opportunities', [])
         for o in opps:
-            if any(f.get('id') == WEBINAR_DATE_FIELD and val(f) == webinar_date for f in o.get('customFields', [])):
+            if any(f.get('id') == WEBINAR_DATE_FIELD and same_day(val(f), webinar_date) for f in o.get('customFields', [])):
                 seen.add(o.get('contactId') or (o.get('contact') or {}).get('id'))
         if len(opps) < 100:
             break
