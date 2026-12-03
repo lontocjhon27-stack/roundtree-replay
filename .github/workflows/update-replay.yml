@@ -1,11 +1,13 @@
 name: Update webinar replay
 
 on:
-  # Wednesday webinar is 5:00 PM PT. Zoom needs time to process the recording, so check a few times.
+  # Masterclass = every other Wednesday 5:00 PM PT. Zoom needs time to process the recording and
+  # GitHub often starts scheduled runs late, so each scheduled run POLLS every 15 minutes (up to ~5h45m)
+  # until replay.json shows that day's recording. Off-week Wednesdays exit immediately.
   schedule:
-    - cron: '30 4 * * 4'   # Thu 04:30 UTC = Wed ~8:30-9:30 PM PT
-    - cron: '30 7 * * 4'   # Thu 07:30 UTC = Wed ~11:30 PM PT
-    - cron: '0 16 * * 4'   # Thu 16:00 UTC = Thu ~8-9 AM PT
+    - cron: '0 2 * * 4'    # Thu 02:00 UTC = Wed 6:00 PM PST
+    - cron: '0 8 * * 4'    # Thu 08:00 UTC = Thu 12:00 AM PST (backup)
+    - cron: '0 15 * * 4'   # Thu 15:00 UTC = Thu 7:00 AM PST (backup)
   workflow_dispatch:
     inputs:
       meeting_id:
@@ -30,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,8 +52,23 @@ jobs:
           MEETING_ID: ${{ inputs.meeting_id }}
           FORCE: ${{ inputs.force && '1' || '0' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
-        run: python scripts/update_replay.py
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then python scripts/update_replay.py; exit $?; fi
+          want=$(python scripts/masterclass_date.py --label)
+          if [ -z "$want" ]; then echo "Not a masterclass day (every other Wednesday). Nothing to do."; exit 0; fi
+          echo "Waiting for the $want recording (polling every 15 min)."
+          end=$((SECONDS + 335*60))
+          while :; do
+            have=$(python -c "import json;print(json.load(open('replay.json')).get('date_label',''))")
+            if [ "$have" = "$want" ]; then echo "Replay page shows $want. Done."; exit 0; fi
+            python scripts/update_replay.py || echo "update_replay failed, retrying next round"
+            have=$(python -c "import json;print(json.load(open('replay.json')).get('date_label',''))")
+            if [ "$have" = "$want" ]; then echo "Replay page updated to $want."; exit 0; fi
+            if [ $SECONDS -ge $end ]; then echo "::error::$want recording not published after polling. Run 'Update webinar replay' manually."; exit 1; fi
+            sleep 900
+          done
       - name: Save replay.json
+        if: always()
         run: |
           if git diff --quiet -- replay.json replay-history.json 2>/dev/null && [ -z "$(git status --porcelain replay.json replay-history.json)" ]; then
             echo "No change."; exit 0; fi
@@ -59,4 +76,5 @@ jobs:
           git config user.email "replay-bot@users.noreply.github.com"
           git add replay.json replay-history.json
           git commit -m "Replay: $(python -c "import json;print(json.load(open('replay.json'))['date_label'])")"
+          git pull --rebase
           git push

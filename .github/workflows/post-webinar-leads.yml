@@ -1,11 +1,14 @@
 name: Post-webinar leads (HOT/WARM/COLD + setter reports)
 
 on:
-  # Masterclass = every other Wednesday 5:00 PM PT; end time varies. Check every 10 minutes on
-  # Wednesday evening PT. The script does nothing until Zoom shows the meeting as ENDED, and does
-  # nothing again once that webinar is in post-webinar-state.json, so only one run per webinar acts.
+  # Masterclass = every other Wednesday 5:00 PM PT; end time varies. GitHub often starts scheduled
+  # runs hours late or skips them, so each scheduled run starts early and POLLS every 10 minutes
+  # (up to ~5h45m) until the webinar is processed. Later runs queue behind it and exit at once.
+  # Off-week Wednesdays exit immediately (scripts/masterclass_date.py).
   schedule:
-    - cron: '*/10 1-6 * * 4'   # Thu 01:00-06:59 UTC = Wed 5:00-10:59 PM PST / 6:00-11:59 PM PDT
+    - cron: '30 23 * * 3'   # Wed 23:30 UTC = Wed 3:30 PM PST
+    - cron: '30 2 * * 4'    # Thu 02:30 UTC = Wed 6:30 PM PST (backup)
+    - cron: '30 5 * * 4'    # Thu 05:30 UTC = Wed 9:30 PM PST (backup)
   workflow_dispatch:
     inputs:
       meeting_id:
@@ -41,7 +44,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,8 +64,21 @@ jobs:
           NO_SEND: ${{ inputs.no_send && '1' || '0' }}
           FORCE: ${{ inputs.force && '1' || '0' }}
           NOSHOW_ONLY: ${{ inputs.noshow_only && '1' || '0' }}
-        run: python scripts/post_webinar_leads.py
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then python scripts/post_webinar_leads.py; exit $?; fi
+          day=$(python scripts/masterclass_date.py)
+          if [ -z "$day" ]; then echo "Not a masterclass day (every other Wednesday). Nothing to do."; exit 0; fi
+          echo "Masterclass $day: polling every 10 min until the webinar is processed."
+          end=$((SECONDS + 335*60))
+          while :; do
+            out=$(python scripts/post_webinar_leads.py 2>&1) || true
+            echo "$(date -u +%H:%MZ) $out"
+            if echo "$out" | grep -qE 'Report send triggered|NO_SEND: reports not triggered|Already processed|not a masterclass date|not a real webinar'; then exit 0; fi
+            if [ $SECONDS -ge $end ]; then echo "::error::Webinar not processed after polling. Run 'Post-webinar leads' manually."; exit 1; fi
+            sleep 600
+          done
       - name: Save state
+        if: always()
         run: |
           if [ -z "$(git status --porcelain post-webinar-state.json)" ]; then echo "No change."; exit 0; fi
           git config user.name "replay-bot"
