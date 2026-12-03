@@ -101,17 +101,17 @@ def zget(token, path, params=None):
     return r.json()
 
 
-def pick_instance(token):
-    if MEETING_UUID:
-        return {'uuid': MEETING_UUID, 'start_time': None}
+def recent_instances(token):
+    # newest first, only instances that started in the last MAX_AGE_H + 3 hours
     inst = zget(token, f'/past_meetings/{MEETING_ID}/instances').get('meetings', [])
     inst.sort(key=lambda m: m.get('start_time', ''), reverse=True)
+    out = []
     for m in inst:
         st = dt.datetime.fromisoformat(m['start_time'].replace('Z', '+00:00'))
         if dt.datetime.now(dt.timezone.utc) - st > dt.timedelta(hours=MAX_AGE_H + 3):
             break
-        return m
-    return None
+        out.append(m)
+    return out
 
 
 def participants(token, uuid):
@@ -412,26 +412,31 @@ def load_state():
 def main():
     state = load_state()
     token = zoom_token()
-    inst = pick_instance(token)
-    if not inst:
+    # Walk recent instances newest first. Short ones (someone reopening the room after the
+    # webinar, tests) are skipped so they can't hide the real webinar that ended just before.
+    cands = [{'uuid': MEETING_UUID}] if MEETING_UUID else recent_instances(token)
+    if not cands:
         log('No recent masterclass instance. Nothing to do.')
         return
-    uuid = inst['uuid']
-    if uuid in state['processed'] and not FORCE:
-        log('Already processed this webinar. Nothing to do.')
-        return
-
-    parts = participants(token, uuid)
-    if not parts:
-        log('No participants yet (meeting still running or data not ready). Will retry next run.')
-        return
-    starts = [p['join_time'] for p in parts if p.get('join_time')]
-    start = dt.datetime.fromisoformat(min(starts).replace('Z', '+00:00')).astimezone(PT)
-    ends = [p['leave_time'] for p in parts if p.get('leave_time')]
-    end = dt.datetime.fromisoformat(max(ends).replace('Z', '+00:00'))
-    length = (end - dt.datetime.fromisoformat(min(starts).replace('Z', '+00:00'))).total_seconds() / 60
-    if length < MIN_MEETING_MIN:
-        log(f'Instance too short ({length:.0f} min), treating as a test. Nothing to do.')
+    for inst in cands:
+        uuid = inst['uuid']
+        if uuid in state['processed'] and not FORCE:
+            log('Already processed this webinar. Nothing to do.')
+            return
+        parts = participants(token, uuid)
+        if not parts:
+            log('No participants yet (meeting still running or data not ready). Will retry next run.')
+            return
+        starts = [p['join_time'] for p in parts if p.get('join_time')]
+        start = dt.datetime.fromisoformat(min(starts).replace('Z', '+00:00')).astimezone(PT)
+        ends = [p['leave_time'] for p in parts if p.get('leave_time')]
+        end = dt.datetime.fromisoformat(max(ends).replace('Z', '+00:00'))
+        length = (end - dt.datetime.fromisoformat(min(starts).replace('Z', '+00:00'))).total_seconds() / 60
+        if length >= MIN_MEETING_MIN:
+            break
+        log(f'Instance {start:%b %d %H:%M} too short ({length:.0f} min), treating as a test; checking older instances.')
+    else:
+        log('No full-length webinar instance found. Nothing to do.')
         return
     # Webinar slot = 5:00 PM PT on the day the meeting started.
     slot = start.replace(hour=17, minute=0, second=0, microsecond=0)
