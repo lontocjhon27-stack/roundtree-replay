@@ -52,6 +52,7 @@ FORCE = os.environ.get('FORCE') == '1'
 HOT, WARM = 75, 30
 MIN_MEETING_MIN = 45                      # ignore short/test instances
 MIN_REAL_ATTENDEES = 3                    # fewer non-staff attendees = not a webinar (empty room / bot only)
+WEBINAR_ANCHOR = dt.date(2026, 12, 2)            # biweekly masterclass: Dec 2, Dec 16, Dec 30...
 MAX_AGE_H = 20                            # only process instances that ended in the last N hours (scheduled runs)
 STAFF = re.compile(r'wemanagementservices\.com|wroundtree|fireflies|notetaker|otter\.ai|read\.ai|'
                    r'usharplynn|kristin gaxiola|sylvia lewis|lontocjhon|bryanp1430', re.I)
@@ -436,6 +437,15 @@ def main():
     slot = start.replace(hour=17, minute=0, second=0, microsecond=0)
     webinar_date = f'{slot:%B} {slot.day} {slot:%Y} 17:00:00'
     label = f'{slot:%b} {slot.day}'
+    # Guard (added Dec 2 2026): the masterclass is every OTHER Wednesday. An off-week room (people joining the
+    # recurring link on the wrong week) must never tag anyone or send reports.
+    if (slot.date() - WEBINAR_ANCHOR).days % 14 != 0 and not FORCE:
+        log(f'{label} is not a masterclass date (biweekly from {WEBINAR_ANCHOR}). No GHL changes, no reports sent.')
+        state['processed'].append(uuid)
+        state.setdefault('skipped', {})[uuid] = f'{label}: off-week'
+        state['last_run'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+        json.dump(state, open(STATE_PATH, 'w'), indent=2)
+        return
 
     people = minutes_by_person(parts)
     # Guard (added after Nov 25 2026): an off-week room that opened with only staff / a note-taker bot

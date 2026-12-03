@@ -41,6 +41,7 @@ GHL_LOCATION_ID = os.environ.get('GHL_LOCATION_ID', 'pcY7ioQLTs15S0hJiOdG')
 TOPIC_RE = re.compile(os.environ.get('TOPIC_MATCH', r'LIVE Masterclass|Masterclass'), re.I)
 DRY = os.environ.get('DRY_RUN') == '1'
 FORCE = os.environ.get('FORCE') == '1'
+WEBINAR_ANCHOR = dt.date(2026, 12, 2)  # biweekly masterclass: Dec 2, Dec 16, Dec 30...
 MIN_MINUTES = 45                       # ignore short test meetings
 TEAM_RE = re.compile(r'Will Roundtree|We Management|Jhon|Fundable CEO Team|Kristin', re.I)
 
@@ -117,6 +118,10 @@ def pick_meeting(meetings, token=None):
         # join-before-host) and record for hours with nobody in it. Never publish such a recording.
         if want or FORCE or token is None:
             return m
+        day = dt.datetime.fromisoformat(m['start_time'].replace('Z', '+00:00')).astimezone(PT).date()
+        if (day - WEBINAR_ANCHOR).days % 14 != 0:
+            log(f"Skipping {m['start_time']}: {day} is not a masterclass date (every other Wednesday).")
+            continue
         n = real_attendees(token, m['uuid'])
         if n >= MIN_REAL_ATTENDEES:
             return m
