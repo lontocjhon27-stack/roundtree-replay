@@ -355,8 +355,9 @@ def main():
         'duration_min': meeting.get('duration'),
         'updated_at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
     }
-    if current.get('subtitle'):
-        cfg['subtitle'] = current['subtitle']   # manual headline stays until someone changes it
+    for key in ('subtitle', 'webhook_url'):
+        if current.get(key):
+            cfg[key] = current[key]   # manual settings (headline, GHL watch-tracking webhook) stay across updates
 
     if DRY:
         log('DRY_RUN: skipping MP4 download/uploads. Would write:', json.dumps(cfg, indent=2))
