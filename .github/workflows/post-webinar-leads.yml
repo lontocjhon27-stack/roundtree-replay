@@ -29,6 +29,10 @@ on:
         description: 'Process even if already processed'
         type: boolean
         default: false
+      poll:
+        description: 'Poll like a scheduled run (wait until the webinar is done). For external triggers.'
+        type: boolean
+        default: false
       noshow_only:
         description: 'Re-run for an already processed webinar: no-show tasks + updated report only (attendees are not re-tagged)'
         type: boolean
@@ -64,8 +68,9 @@ jobs:
           NO_SEND: ${{ inputs.no_send && '1' || '0' }}
           FORCE: ${{ inputs.force && '1' || '0' }}
           NOSHOW_ONLY: ${{ inputs.noshow_only && '1' || '0' }}
+          POLL: ${{ inputs.poll && '1' || '0' }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != schedule ]; then python scripts/post_webinar_leads.py; exit $?; fi
+          if [ "$GITHUB_EVENT_NAME" != schedule ] && [ "$POLL" != 1 ]; then python scripts/post_webinar_leads.py; exit $?; fi
           day=$(python scripts/masterclass_date.py)
           if [ -z "$day" ]; then echo "Not a masterclass day (every other Wednesday). Nothing to do."; exit 0; fi
           echo "Masterclass $day: polling every 10 min until the webinar is processed."
@@ -73,7 +78,7 @@ jobs:
           while :; do
             out=$(python scripts/post_webinar_leads.py 2>&1) || true
             echo "$(date -u +%H:%MZ) $out"
-            if echo "$out" | grep -qE 'Report send triggered|NO_SEND: reports not triggered|Already processed|not a masterclass date|not a real webinar'; then exit 0; fi
+            if echo "$out" | grep -qE 'Report send triggered|NO_SEND: reports not triggered|Already processed|not a masterclass date|not a real webinar|DRY RUN'; then exit 0; fi
             if [ $SECONDS -ge $end ]; then echo "::error::Webinar not processed after polling. Run 'Post-webinar leads' manually."; exit 1; fi
             sleep 600
           done

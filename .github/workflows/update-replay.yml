@@ -17,6 +17,10 @@ on:
         description: 'Re-publish even if the page already shows this recording'
         type: boolean
         default: false
+      poll:
+        description: 'Poll like a scheduled run (wait until the webinar is done). For external triggers.'
+        type: boolean
+        default: false
       dry_run:
         description: 'Dry run (find + compute only, no uploads)'
         type: boolean
@@ -52,8 +56,9 @@ jobs:
           MEETING_ID: ${{ inputs.meeting_id }}
           FORCE: ${{ inputs.force && '1' || '0' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          POLL: ${{ inputs.poll && '1' || '0' }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != schedule ]; then python scripts/update_replay.py; exit $?; fi
+          if [ "$GITHUB_EVENT_NAME" != schedule ] && [ "$POLL" != 1 ]; then python scripts/update_replay.py; exit $?; fi
           want=$(python scripts/masterclass_date.py --label)
           if [ -z "$want" ]; then echo "Not a masterclass day (every other Wednesday). Nothing to do."; exit 0; fi
           echo "Waiting for the $want recording (polling every 15 min)."
