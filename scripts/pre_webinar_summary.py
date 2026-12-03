@@ -45,35 +45,39 @@ def main():
 
     webinar_date = f'{day:%B} {day.day} {day:%Y} 17:00:00'
     reg = P.registrant_ids(webinar_date)
-    people = []
+    # New lead = contact created since the previous masterclass (14 days); older contacts re-registered.
+    cutoff = dt.datetime.combine(day - dt.timedelta(days=14), dt.time(17, 0), P.PT)
+    n = {'reg': 0, 'new': 0, 'old': 0, 'yes': 0, 'no': 0}
     for cid in reg:
         c = P.contact(cid)
         name = f"{c.get('firstName', '')} {c.get('lastName', '')}".strip()
         if P.STAFF.search(c.get('email') or '') or P.SKIP_NAMES.search(name):
             continue
-        tz_tag = next((t for t in c.get('tags', []) if t in P.TZ_TAGS), None)
-        people.append({'name': name.title() or '(no name)', 'phone': c.get('phone'),
-                       'rsvp': P.RSVP_TAG in c.get('tags', []),
-                       'tz': P.TZ_TAGS.get(tz_tag, ('', ''))[0],
-                       'setter': P.SETTERS.get(c.get('assignedTo'), '')})
-    people.sort(key=lambda p: p['name'])
-    yes = [p for p in people if p['rsvp']]
-    rest = [p for p in people if not p['rsvp']]
-    P.log(f'{day}: {len(people)} registered, {len(yes)} RSVP YES, {len(rest)} no reply.')
+        tags = set(c.get('tags', []))
+        added = c.get('dateAdded')
+        is_new = bool(added) and dt.datetime.fromisoformat(added.replace('Z', '+00:00')) >= cutoff
+        n['reg'] += 1
+        n['new' if is_new else 'old'] += 1
+        if P.RSVP_TAG in tags:          # YES wins if both
+            n['yes'] += 1
+        elif P.RSVP_NO_TAG in tags:
+            n['no'] += 1
+    no_reply = n['reg'] - n['yes'] - n['no']
+    P.log(f"{day}: {n['reg']} registered ({n['new']} new, {n['old']} old); RSVP yes {n['yes']}, no {n['no']}, no reply {no_reply}.")
     if P.DRY:
         P.log('DRY RUN: nothing written or sent.')
         return
 
     label = f'{day:%a} {day:%b} {day.day}'
-    extra = lambda p: ' · '.join(x for x in [P.fmt_phone(p['phone']) if p['phone'] else '', p['tz'], p['setter']] if x)
-    text = (('🧪 *TEST (only you see this)*\n' if TEST else '') + f"📋 *Tonight's Live Masterclass ({label}, 5:00 PM PT / 8:00 PM ET)*\n"
-            f"*{len(people)} registered*  ·  ✅ *{len(yes)} RSVP'd YES*  ·  {len(rest)} no reply yet\n\n"
-            f"*✅ RSVP'd YES ({len(yes)}):*\n"
-            + ('\n'.join(f"{i}. {p['name']}" + (f" ({extra(p)})" if extra(p) else '') for i, p in enumerate(yes, 1))
-               or '_No YES replies yet._')
-            + f"\n\n*📝 Registered, no RSVP yet ({len(rest)}):*\n"
-            + (', '.join(p['name'] for p in rest) or '_None._')
-            + "\n\n_RSVP = replied YES to a reminder text. Full post-webinar report comes after the class._")
+    text = (('🧪 *TEST (only you see this)*\n' if TEST else '')
+            + f"📋 *Tonight's Live Masterclass ({label}, 5:00 PM PT / 8:00 PM ET)*\n\n"
+            f"*Registered: {n['reg']}*\n"
+            f"• 🆕 New leads: {n['new']}\n"
+            f"• 🔁 Old contacts: {n['old']}\n\n"
+            f"*RSVP:*\n"
+            f"• ✅ Coming (replied YES): {n['yes']}\n"
+            f"• ❌ Can't attend (replied NO): {n['no']}\n"
+            f"• 💤 No reply yet: {no_reply}")
     P.set_custom_values({CV_NAME: text})
     P.ghl('DELETE', f'/contacts/{P.SEND_CONTACT}/tags', {'tags': [SEND_TAG]})
     time.sleep(3)

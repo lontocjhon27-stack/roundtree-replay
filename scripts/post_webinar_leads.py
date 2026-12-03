@@ -66,6 +66,7 @@ TEMP_TAGS = {'hot': 'hot leads', 'warm': 'warm leads', 'cold': 'cold leads'}
 SEND_CONTACT = os.environ.get('REPORT_CONTACT_ID', 'NASxSWrCNx9ukPe5QPAk')   # "jhon lontoc (test - ignore)"
 SEND_TAG = 'webinar-report-send'
 RSVP_TAG = 'webinar-rsvp-yes'   # added by GHL "Webinar Auto | RSVP YES reply (reminder texts)" 11e02069
+RSVP_NO_TAG = 'webinar-rsvp-no'  # added by GHL "Webinar Auto | RSVP NO reply (can't attend)" 14a13d1f
 TZ_TAGS = {'tz-eastern': ('Eastern', 'America/New_York'), 'tz-central': ('Central', 'America/Chicago'),
            'tz-mountain': ('Mountain', 'America/Denver'), 'tz-pacific': ('Pacific', 'America/Los_Angeles'),
            'tz-hawaii': ('Hawaii', 'Pacific/Honolulu')}
@@ -533,7 +534,7 @@ def main():
     cleared = 0
     for cid in reg_ids:
         try:
-            ghl('DELETE', f'/contacts/{cid}/tags', {'tags': [RSVP_TAG]})
+            ghl('DELETE', f'/contacts/{cid}/tags', {'tags': [RSVP_TAG, RSVP_NO_TAG]})
             cleared += 1
         except Exception as e:
             log('RSVP tag clear failed:', str(e)[:100])
