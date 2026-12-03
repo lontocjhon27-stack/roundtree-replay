@@ -65,6 +65,7 @@ WEBINAR_DATE_FIELD = 'Xoa0EHn9Ap89HX3x47Fj'   # opportunity.webinar_date, "Novem
 TEMP_TAGS = {'hot': 'hot leads', 'warm': 'warm leads', 'cold': 'cold leads'}
 SEND_CONTACT = os.environ.get('REPORT_CONTACT_ID', 'NASxSWrCNx9ukPe5QPAk')   # "jhon lontoc (test - ignore)"
 SEND_TAG = 'webinar-report-send'
+RSVP_TAG = 'webinar-rsvp-yes'   # added by GHL "Webinar Auto | RSVP YES reply (reminder texts)" 11e02069
 TZ_TAGS = {'tz-eastern': ('Eastern', 'America/New_York'), 'tz-central': ('Central', 'America/Chicago'),
            'tz-mountain': ('Mountain', 'America/Denver'), 'tz-pacific': ('Pacific', 'America/Los_Angeles'),
            'tz-hawaii': ('Hawaii', 'Pacific/Honolulu')}
@@ -528,6 +529,15 @@ def main():
 
     reg_ids = registrant_ids(webinar_date)
     noshows = process_noshows(reg_ids, {p['cid'] for p in matched}, groups)
+    # RSVP YES (scripts/pre_webinar_summary.py) is per webinar: clear it so it can't carry into the next one.
+    cleared = 0
+    for cid in reg_ids:
+        try:
+            ghl('DELETE', f'/contacts/{cid}/tags', {'tags': [RSVP_TAG]})
+            cleared += 1
+        except Exception as e:
+            log('RSVP tag clear failed:', str(e)[:100])
+    log(f'RSVP tag cleared on {cleared} registrants.')
     nxt = slot + dt.timedelta(days=14)
     next_label = f' on Wed {nxt:%b} {nxt.day}, 5:00 PM PT'
 
