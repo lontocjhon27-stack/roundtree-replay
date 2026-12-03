@@ -14,6 +14,7 @@ Environment: GHL_TOKEN, GHL_LOCATION_ID (as post_webinar_leads.py)
   SUMMARY_DATE=YYYY-MM-DD   use this webinar date instead of today (tests)
   DRY_RUN=1                 counts only, nothing written or sent
   FORCE=1                   send even if this date was already sent
+  TEST_SEND=1               send to the TEST Slack workflow (tag webinar-presummary-test) instead
 """
 import datetime as dt
 import json
@@ -26,7 +27,8 @@ import post_webinar_leads as P  # noqa: E402
 from masterclass_date import WEBINAR_ANCHOR  # noqa: E402
 
 CV_NAME = 'Webinar PreSummary Slack'
-SEND_TAG = 'webinar-presummary-send'
+TEST = os.environ.get('TEST_SEND') == '1'   # post to the test workflow (Jhon's Slack DM), don't record as sent
+SEND_TAG = 'webinar-presummary-test' if TEST else 'webinar-presummary-send'
 
 
 def main():
@@ -37,7 +39,7 @@ def main():
         return
     state = P.load_state()
     sent = state.setdefault('presummary_sent', [])
-    if day.isoformat() in sent and not P.FORCE:
+    if day.isoformat() in sent and not (P.FORCE or TEST):
         P.log(f'Pre-webinar summary for {day} already sent. Nothing to do.')
         return
 
@@ -64,7 +66,7 @@ def main():
 
     label = f'{day:%a} {day:%b} {day.day}'
     extra = lambda p: ' · '.join(x for x in [P.fmt_phone(p['phone']) if p['phone'] else '', p['tz'], p['setter']] if x)
-    text = (f"📋 *Tonight's Live Masterclass ({label}, 5:00 PM PT / 8:00 PM ET)*\n"
+    text = (('🧪 *TEST (only you see this)*\n' if TEST else '') + f"📋 *Tonight's Live Masterclass ({label}, 5:00 PM PT / 8:00 PM ET)*\n"
             f"*{len(people)} registered*  ·  ✅ *{len(yes)} RSVP'd YES*  ·  {len(rest)} no reply yet\n\n"
             f"*✅ RSVP'd YES ({len(yes)}):*\n"
             + ('\n'.join(f"{i}. {p['name']}" + (f" ({extra(p)})" if extra(p) else '') for i, p in enumerate(yes, 1))
@@ -77,6 +79,8 @@ def main():
     time.sleep(3)
     P.ghl('POST', f'/contacts/{P.SEND_CONTACT}/tags', {'tags': [SEND_TAG]})
     P.log('Pre-webinar summary send triggered (Slack workflow).')
+    if TEST:
+        return
     sent.append(day.isoformat())
     json.dump(state, open(P.STATE_PATH, 'w'), indent=2)
 

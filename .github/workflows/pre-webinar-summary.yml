@@ -21,6 +21,10 @@ on:
         description: 'Send even if already sent / not a masterclass date'
         type: boolean
         default: false
+      test_send:
+        description: "Test: send to Jhon's Slack DM instead of #lead-distribution"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -46,6 +50,7 @@ jobs:
           SUMMARY_DATE: ${{ inputs.summary_date }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           FORCE: ${{ inputs.force && '1' || '0' }}
+          TEST_SEND: ${{ inputs.test_send && '1' || '0' }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             if [ -z "$(python scripts/masterclass_date.py)" ] || [ "$(python scripts/masterclass_date.py)" != "$(TZ=America/Los_Angeles date +%F)" ]; then
