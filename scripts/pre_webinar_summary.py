@@ -1,6 +1,6 @@
 """Before each Will Roundtree LIVE Masterclass: post who registered and who RSVP'd YES to Slack.
 
-Runs in GitHub Actions on masterclass Wednesdays (biweekly from WEBINAR_ANCHOR), around 4:15 PM PT:
+Runs in GitHub Actions on masterclass Thursdays (biweekly from WEBINAR_ANCHOR), around 4:15 PM PT:
   1. Registrants = contacts with a Live Webinars opportunity whose Webinar Date is today 5:00 PM PT.
   2. RSVP'd = registrants tagged "webinar-rsvp-yes" (GHL workflow 11e02069 adds it when someone
      replies YES to a reminder text from 521d7ad7). post_webinar_leads.py clears the tag after the webinar.
@@ -34,7 +34,7 @@ SEND_TAG = 'webinar-presummary-test' if TEST else 'webinar-presummary-send'
 def main():
     override = os.environ.get('SUMMARY_DATE', '').strip()
     day = dt.date.fromisoformat(override) if override else dt.datetime.now(P.PT).date()
-    if (day - WEBINAR_ANCHOR).days % 14 != 0 and not P.FORCE:
+    if ((day - WEBINAR_ANCHOR).days % 14 != 0 or day < WEBINAR_ANCHOR) and not P.FORCE:
         P.log(f'{day} is not a masterclass date (biweekly from {WEBINAR_ANCHOR}). Nothing to do.')
         return
     state = P.load_state()
