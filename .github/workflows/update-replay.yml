@@ -1,13 +1,13 @@
 name: Update webinar replay
 
 on:
-  # Masterclass = every other Wednesday 5:00 PM PT. Zoom needs time to process the recording and
+  # Masterclass = every other Thursday 5:00 PM PT. Zoom needs time to process the recording and
   # GitHub often starts scheduled runs late, so each scheduled run POLLS every 15 minutes (up to ~5h45m)
-  # until replay.json shows that day's recording. Off-week Wednesdays exit immediately.
+  # until replay.json shows that day's recording. Off-week Thursdays exit immediately.
   schedule:
-    - cron: '0 2 * * 4'    # Thu 02:00 UTC = Wed 6:00 PM PST
-    - cron: '0 8 * * 4'    # Thu 08:00 UTC = Thu 12:00 AM PST (backup)
-    - cron: '0 15 * * 4'   # Thu 15:00 UTC = Thu 7:00 AM PST (backup)
+    - cron: '0 2 * * 5'    # Fri 02:00 UTC = Thu 6:00 PM PST
+    - cron: '0 8 * * 5'    # Fri 08:00 UTC = Fri 12:00 AM PST (backup)
+    - cron: '0 15 * * 5'   # Fri 15:00 UTC = Fri 7:00 AM PST (backup)
   workflow_dispatch:
     inputs:
       meeting_id:
@@ -60,7 +60,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" != schedule ] && [ "$POLL" != 1 ]; then python scripts/update_replay.py; exit $?; fi
           want=$(python scripts/masterclass_date.py --label)
-          if [ -z "$want" ]; then echo "Not a masterclass day (every other Wednesday). Nothing to do."; exit 0; fi
+          if [ -z "$want" ]; then echo "Not a masterclass day (every other Thursday). Nothing to do."; exit 0; fi
           echo "Waiting for the $want recording (polling every 15 min)."
           end=$((SECONDS + 335*60))
           while :; do

@@ -1,6 +1,6 @@
 """Print the masterclass date (YYYY-MM-DD, Pacific time) that a scheduled run should handle, or nothing.
 
-The masterclass is every other Wednesday at 5:00 PM PT, counted from WEBINAR_ANCHOR. A scheduled run
+The masterclass is every other Thursday at 5:00 PM PT, counted from WEBINAR_ANCHOR. A scheduled run
 handles the most recent masterclass date if it was today or yesterday (PT); otherwise this prints
 nothing and the workflow exits right away (off-week).
 
@@ -11,7 +11,7 @@ import datetime as dt
 import sys
 from zoneinfo import ZoneInfo
 
-WEBINAR_ANCHOR = dt.date(2026, 12, 2)
+WEBINAR_ANCHOR = dt.date(2027, 1, 7)
 
 
 def target(today=None):

@@ -1,13 +1,13 @@
 name: Pre-webinar RSVP summary (Slack)
 
 on:
-  # Masterclass = every other Wednesday 5:00 PM PT. GitHub often starts scheduled runs late, so the runs
+  # Masterclass = every other Thursday 5:00 PM PT. GitHub often starts scheduled runs late, so the runs
   # start early and WAIT until 4:15 PM PT, then post once. Later runs see "already sent" and exit.
-  # Off-week Wednesdays exit immediately.
+  # Off-week Thursdays exit immediately.
   schedule:
-    - cron: '0 20 * * 3'    # Wed 20:00 UTC = 12:00 PM PST
-    - cron: '0 22 * * 3'    # Wed 22:00 UTC =  2:00 PM PST (backup)
-    - cron: '30 23 * * 3'   # Wed 23:30 UTC =  3:30 PM PST (backup)
+    - cron: '0 20 * * 4'    # Thu 20:00 UTC = 12:00 PM PST
+    - cron: '0 22 * * 4'    # Thu 22:00 UTC =  2:00 PM PST (backup)
+    - cron: '30 23 * * 4'   # Thu 23:30 UTC =  3:30 PM PST (backup)
   workflow_dispatch:
     inputs:
       summary_date:
@@ -54,7 +54,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             if [ -z "$(python scripts/masterclass_date.py)" ] || [ "$(python scripts/masterclass_date.py)" != "$(TZ=America/Los_Angeles date +%F)" ]; then
-              echo "Not a masterclass day (every other Wednesday). Nothing to do."; exit 0; fi
+              echo "Not a masterclass day (every other Thursday). Nothing to do."; exit 0; fi
             wait=$(python -c "import datetime as d,zoneinfo as z;n=d.datetime.now(z.ZoneInfo('America/Los_Angeles'));t=n.replace(hour=16,minute=15,second=0,microsecond=0);print(max(0,int((t-n).total_seconds())))")
             late=$(python -c "import datetime as d,zoneinfo as z;n=d.datetime.now(z.ZoneInfo('America/Los_Angeles'));print(1 if (n.hour,n.minute)>=(17,30) else 0)")
             if [ "$late" = 1 ]; then echo "::warning::Started after 5:30 PM PT; webinar already running. Skipping."; exit 0; fi
