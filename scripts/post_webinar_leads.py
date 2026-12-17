@@ -455,6 +455,17 @@ def main():
     slot = start.replace(hour=17, minute=0, second=0, microsecond=0)
     webinar_date = f'{slot:%B} {slot.day} {slot:%Y} 17:00:00'
     label = f'{slot:%b} {slot.day}'
+    # Guard (added Dec 17 2026): one run per masterclass date. On Dec 16 the room was reopened after the
+    # webinar (3 people, 45+ min) and a later scheduled run processed that session as the webinar: wrong
+    # report to Will/setters, HOT leads downgraded, NO-SHOW tasks for real attendees.
+    if webinar_date in state.get('processed_dates', []) and not (FORCE or NOSHOW_ONLY):
+        log(f'{label} was already processed (instance {uuid} is a later session the same day). '
+            'No GHL changes, no reports sent.')
+        state['processed'].append(uuid)
+        state.setdefault('skipped', {})[uuid] = f'{label}: later session, date already processed'
+        state['last_run'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+        json.dump(state, open(STATE_PATH, 'w'), indent=2)
+        return
     # Guard (added Dec 2 2026): the masterclass is every OTHER Wednesday. An off-week room (people joining the
     # recurring link on the wrong week) must never tag anyone or send reports.
     if (slot.date() - WEBINAR_ANCHOR).days % 14 != 0 and not FORCE:
@@ -579,6 +590,8 @@ def main():
 
     if uuid not in state['processed']:
         state['processed'].append(uuid)
+    if webinar_date not in state.setdefault('processed_dates', []):
+        state['processed_dates'].append(webinar_date)
     state['last_run'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
     json.dump(state, open(STATE_PATH, 'w'), indent=2)
 
