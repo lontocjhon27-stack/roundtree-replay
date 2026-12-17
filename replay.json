@@ -1,31 +1,27 @@
 {
-  "meeting_uuid": "tBJSSbbcSNOiijjNZk/hsA==",
+  "meeting_uuid": "UWJOaNfxRIqv+6IQk+v6yw==",
   "meeting_id": 85794795023,
   "meeting_topic": "Will Roundtree LIVE Masterclass: The Fundable CEO Framework\u2122",
-  "recorded_at": "2026-12-02T16:50:47-08:00",
-  "date_label": "Wednesday, December 2, 2026",
-  "start_at": 463,
-  "promo_at": 1031,
-  "offer_at": 5810,
+  "recorded_at": "2026-12-16T16:50:36-08:00",
+  "date_label": "Wednesday, December 16, 2026",
+  "start_at": 587,
+  "promo_at": 5289,
+  "offer_at": 5238,
   "featured": [
     [
-      3055,
-      "join"
+      2643,
+      "scan"
     ],
     [
-      4322,
-      "call"
-    ],
-    [
-      5861,
+      5278,
       "join"
     ]
   ],
-  "duration_min": 112,
-  "updated_at": "2026-12-03T04:00:39+00:00",
+  "duration_min": 99,
+  "updated_at": "2026-12-17T02:52:44+00:00",
   "webhook_url": "https://services.leadconnectorhq.com/hooks/pcY7ioQLTs15S0hJiOdG/webhook-trigger/885bcca9-5ac7-4b82-acdb-78945bf683f0",
-  "video_url": "https://files.leadconnectorhq.com/file/6b10eb936afbbd33f352052b/masterclass-replay-2026-12-02.mp4",
-  "vtt_url": "https://files.leadconnectorhq.com/file/6b10eb933abd658855d27597/masterclass-replay-2026-12-02-captions.txt",
-  "chat_url": "https://files.leadconnectorhq.com/file/6b10eb93927691569c3f77e5/masterclass-replay-2026-12-02-chat.txt",
-  "room_chat_url": "https://files.leadconnectorhq.com/file/6b10eb94927691569c3f77f9/masterclass-replay-2026-12-02-room-chat.txt"
+  "video_url": "https://files.leadconnectorhq.com/file/6b234e8b96391cdf193b99e6/masterclass-replay-2026-12-16.mp4",
+  "vtt_url": "https://files.leadconnectorhq.com/file/6b234e8b924ea573a0384996/masterclass-replay-2026-12-16-captions.txt",
+  "chat_url": "https://files.leadconnectorhq.com/file/6b234e8c96391cdf193b9a4e/masterclass-replay-2026-12-16-chat.txt",
+  "room_chat_url": "https://files.leadconnectorhq.com/file/6b234e8cfd32cd4cdb0bf416/masterclass-replay-2026-12-16-room-chat.txt"
 }
