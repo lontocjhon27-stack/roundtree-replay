@@ -1,0 +1,54 @@
+name: Setter task dialer (queue calls when tasks are due)
+
+on:
+  schedule:
+    - cron: '7 * * * *'   # every hour at :07
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (count only, change nothing)'
+        type: boolean
+        default: true
+      seed:
+        description: 'Seed: mark every task that is already due as queued, enroll nobody (go-live only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: task-dialer
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Queue calls for due tasks
+        env:
+          GHL_TOKEN: ${{ secrets.GHL_TOKEN }}
+          GHL_LOCATION_ID: ${{ vars.GHL_LOCATION_ID || 'pcY7ioQLTs15S0hJiOdG' }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+          SEED: ${{ (github.event_name == 'workflow_dispatch' && inputs.seed) && '1' || '0' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ ! -f dialer-state.json ]; then
+            echo "Not seeded yet (no dialer-state.json). Run once manually with seed=true. Nothing to do."; exit 0
+          fi
+          python scripts/task_dialer.py
+      - name: Save state
+        if: always()
+        run: |
+          if [ ! -f dialer-state.json ] || [ -z "$(git status --porcelain dialer-state.json)" ]; then echo "No change."; exit 0; fi
+          git config user.name "replay-bot"
+          git config user.email "replay-bot@users.noreply.github.com"
+          git add dialer-state.json
+          git commit -m "Task dialer state"
+          git pull --rebase
+          git push
