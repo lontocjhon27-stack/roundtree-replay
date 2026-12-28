@@ -50,8 +50,11 @@ def ghl(method, path, body=None, params=None, version='2021-07-28'):
     h = {'Authorization': 'Bearer ' + os.environ['GHL_TOKEN'].strip(), 'Version': version,
          'Content-Type': 'application/json', 'Accept': 'application/json'}
     for attempt in range(6):
-        r = requests.request(method, API + path, headers=h, params=params,
-                             data=json.dumps(body) if body is not None else None, timeout=60)
+        try:
+            r = requests.request(method, API + path, headers=h, params=params,
+                                 data=json.dumps(body) if body is not None else None, timeout=60)
+        except requests.RequestException as e:
+            raise RuntimeError(f'GHL {method} network error: {type(e).__name__}') from None
         if r.status_code == 429 or r.status_code >= 500:
             time.sleep(2 + attempt * 3)
             continue
@@ -107,6 +110,10 @@ def contact_ok(cid):
     if RON_TAG in (c.get('tags') or []):
         return 'ron'
     return 'ok'
+
+
+def save_state(done):
+    json.dump({'queued': sorted(done)}, open(STATE_FILE, 'w'), indent=0)
 
 
 def main():
@@ -166,6 +173,7 @@ def main():
                 if not DRY:
                     ghl('POST', f'/contacts/{cid}/workflow/{wf}', {})
                     done.add(k)
+                    save_state(done)  # right away, so a crash later in the run cannot queue this call twice
                 contacts_this_run.add(cid)
                 counts['enrolled'] += 1
             except RuntimeError as e:
